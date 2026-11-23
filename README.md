@@ -38,7 +38,7 @@ flowchart LR
 
 | Step | What happens |
 |---|---|
-| **Preflight** | `scripts/preflight.sh` checks that the skills it relies on are installed and prints the install line for any that are missing. |
+| **Preflight** | `scripts/preflight.mjs` checks that the skills it relies on are installed and prints the install line for any that are missing. |
 | **Grill** | Task unclear? Interview first (`grill-with-docs`) so tickets are not built on guesses. |
 | **Spec, tickets** | `to-spec` then `to-tickets`: one purpose, named files, own test, declared blocking edges. |
 | **Dispatch** | Free or cheap worker CLIs first, a mid-tier model next, the strongest model only for design and hard bugs. |
@@ -56,10 +56,10 @@ Add `-g` for a user-level install. Then ask your agent to dispatch some work, or
 
 ## What it needs
 
-Run the preflight any time:
+Run the preflight any time (works on macOS, Linux and Windows; needs only Node, which `npx` already requires):
 
 ```bash
-bash scripts/preflight.sh
+node scripts/preflight.mjs
 ```
 
 | Kind | Items | If missing |
@@ -74,7 +74,7 @@ It exits `0` when every required skill is present and `1` otherwise.
 
 ```
 SKILL.md                  the skill itself
-scripts/preflight.sh      dependency check
+scripts/preflight.mjs      dependency check
 references/workers.md     how to call worker CLIs, and the traps (empty output, quota, stdin)
 ```
 
@@ -86,4 +86,4 @@ references/workers.md     how to call worker CLIs, and the traps (empty output, 
 
 ## License
 
-No license file yet. Add one before expecting others to reuse or modify this.
+[MIT](LICENSE)

@@ -1,7 +1,7 @@
 # Worker CLIs
 
 Flags change between versions. Run `<cli> --help` once before the first dispatch and
-adjust. Every worker is optional; `scripts/preflight.sh` tells you which ones exist.
+adjust. Every worker is optional; `scripts/preflight.mjs` tells you which ones exist.
 
 ## Rules that apply to all of them
 

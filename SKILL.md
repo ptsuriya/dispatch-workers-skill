@@ -13,7 +13,7 @@ cheaper workers, then verify and commit. The goal is fewer expensive tokens, not
 Run the check script that ships with this skill. Do not start dispatching if it fails.
 
 ```bash
-bash <this-skill-dir>/scripts/preflight.sh
+node <this-skill-dir>/scripts/preflight.mjs
 ```
 
 It reports which required skills and optional worker CLIs are installed and prints
