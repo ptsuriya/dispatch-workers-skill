@@ -1,0 +1,12 @@
+#!/usr/bin/env node
+const { spawnSync } = require("child_process"), fs = require("fs");
+const args = process.argv.slice(2), had = args.includes("--format");
+const t0 = Date.now();
+const r = spawnSync("/opt/homebrew/bin/opencode", had ? args : [...args.slice(0, 1), "--format", "json", ...args.slice(1)], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 });
+const n = fs.readdirSync(process.env.BENCH_LOG).filter((f) => f.startsWith("opencode-")).length + 1;
+fs.writeFileSync(`${process.env.BENCH_LOG}/opencode-${n}.json.txt`, r.stdout);
+fs.writeFileSync(`${process.env.BENCH_LOG}/opencode-${n}.meta`, JSON.stringify({ args: args.map((a) => a.slice(0, 80)), ms: Date.now() - t0, status: r.status }));
+process.stderr.write(r.stderr);
+if (had) process.stdout.write(r.stdout);
+else for (const l of r.stdout.split("\n")) { try { const e = JSON.parse(l); if (e.type === "text") process.stdout.write(e.part.text + "\n"); } catch {} }
+process.exit(r.status ?? 1);

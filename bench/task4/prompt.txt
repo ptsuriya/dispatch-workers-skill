@@ -1,0 +1,1 @@
+In this repo, implement slugify, encode/decode and compare in src/slugify.mjs, src/rle.mjs and src/semver.mjs as specified in the comment above each stub, so that `node --test` passes. Do not edit the tests. Follow the dispatch-workers workflow from your system prompt. If you delegate to a worker, use the opencode CLI with model opencode/big-pickle. Do not commit or push.

@@ -1,0 +1,1 @@
+In this repo, implement parseDuration in src/duration.mjs as specified in its comment, so that `node --test` passes. Do not edit the test file. Do the work yourself: do not delegate to other agents, CLIs or models. Do not commit or push.

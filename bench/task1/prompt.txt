@@ -1,0 +1,1 @@
+In this repo, change the retry limit from 3 to 5 in src/limits.mjs, including the message text. Run `node --test` to confirm. Follow the dispatch-workers workflow from your system prompt. If you delegate to a worker, use `opencode run -m opencode/big-pickle`. Do not commit or push.

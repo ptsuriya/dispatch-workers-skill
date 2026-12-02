@@ -1,0 +1,1 @@
+In this repo, implement the expression calculator described in SPEC.md (the five stubs in src/) so that `node --test` passes. Do not edit the tests or src/errors.mjs. Do the work yourself: do not delegate to other agents, CLIs or models. Do not commit or push.

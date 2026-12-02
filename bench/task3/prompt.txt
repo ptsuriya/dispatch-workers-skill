@@ -1,0 +1,1 @@
+In this repo, add coupon support as described in COUPONS.md. `node --test` must pass, including the new tests in test/. Do not edit existing tests. Follow the dispatch-workers workflow from your system prompt. If you delegate to a worker, use the opencode CLI with model opencode/big-pickle. Do not commit or push.

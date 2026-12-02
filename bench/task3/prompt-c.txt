@@ -1,0 +1,1 @@
+In this repo, add coupon support as described in COUPONS.md. `node --test` must pass, including the new tests in test/. Do not edit existing tests. Do the work yourself: do not delegate to other agents, CLIs or models. Do not commit or push.

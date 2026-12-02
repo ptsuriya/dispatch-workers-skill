@@ -1,0 +1,1 @@
+In this repo, implement parseDuration in src/duration.mjs as specified in its comment, so that `node --test` passes. Do not edit the test file. Follow the dispatch-workers workflow from your system prompt. If you delegate to a worker, use the opencode CLI with model opencode/big-pickle. Do not commit or push.

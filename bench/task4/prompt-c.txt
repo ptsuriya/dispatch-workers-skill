@@ -1,0 +1,1 @@
+In this repo, implement slugify, encode/decode and compare in src/slugify.mjs, src/rle.mjs and src/semver.mjs as specified in the comment above each stub, so that `node --test` passes. Do not edit the tests. Do the work yourself: do not delegate to other agents, CLIs or models. Do not commit or push.
