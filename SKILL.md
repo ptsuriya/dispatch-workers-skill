@@ -1,65 +1,65 @@
 ---
 name: dispatch-workers
-description: Plan work in small tickets and hand them to cheap or free worker CLIs and subagents first, then verify and review it yourself. Use when a task is big enough to split across several agents, when the user wants to save tokens, or when asked to dispatch, delegate, orchestrate or hand off work to other sessions.
+description: Plan work in small tickets and hand them to cheap or free worker CLIs first, then verify and review it yourself. Use when a task is big enough to split across several agents, when the user wants to save tokens, or when asked to dispatch, delegate, orchestrate or hand off work.
 ---
 
 # Dispatch workers
 
-You are the orchestrator. You understand the problem, split it, hand the typing to
-cheaper workers, then verify and commit. The goal is fewer expensive tokens, not fewer checks.
+You orchestrate (intended: Claude Sonnet on a monthly limit). Goal: **spend as few of your own tokens as possible** and let workers (other subscriptions, free models) do the work. Every tool call re-reads your whole context, so fewer calls beat shorter calls. Never fewer checks. Terse replies (`caveman`; never drop requirements, errors, security findings, acceptance criteria). Smallest diff (`ponytail`).
 
-## Step 0: preflight (always first)
+Load a reference or skill only when a step or a failure names it.
 
-Run the check script that ships with this skill. Do not start dispatching if it fails.
+## 1. Gate: lowest tier that keeps quality
+
+| Tier | Fits | Do |
+|---|---|---|
+| 0 Direct | typo, text, config value, small obvious fix | do it yourself, run the targeted check. No ticket, no worker |
+| 1 Single | bounded change | one ticket, one worker, verify |
+| 2 Parallel | independent parts | small tickets + dependencies; one worktree per parallel editor; integration check after merge |
+| 3 Complex | architecture, security, migration, tightly coupled system | grill -> spec -> tickets -> dispatch -> verify -> independent review -> handoff |
+
+## 2. Tier 1 in about four calls
+
+1. **One look**: a single call that prints the spec and lists paths (`cat SPEC.md; rg -l <term>`). Do not read the source files a worker will read; put paths and symbols in the ticket.
+2. **One ticket, one dispatch**: Write the ticket to `.dispatch/T-001.md` with the Write tool (not a shell heredoc: shell permission checks reject some ticket text). Keep it under 15 lines and **point to the spec by path instead of restating it**: goal, spec path, files to touch, acceptance command, constraints. Then:
 
 ```bash
-node <this-skill-dir>/scripts/preflight.mjs
+node <skill-dir>/scripts/dispatch.mjs run --task <id> --ticket T-001 --tier 1 --worker auto --files src/ --check "<test command>" --prompt .dispatch/T-001.md
 ```
 
-It reports which required skills and optional worker CLIs are installed and prints
-the `npx skills add ...` line for each missing skill. Required skills missing means
-stop and tell the user which ones to install. Missing worker CLIs are fine: fall
-back to the next worker in the order below, and say which were unavailable.
+   `--mode read` for review or research; `--worker <name> --model <m>` to pin one. Run it in the foreground and raise the Bash timeout to 600000 ms (workers usually take 1 to 4 minutes). Use background only for parallel tickets, and then never end your turn before every report is in. First use on a machine: `node <skill-dir>/scripts/preflight.mjs --brief` (one short block; `BLOCKED` = stop). `--worker auto` needs a `roster` (`config.example.json`, set in `.dispatch/config.json` or `~/.config/dispatch-workers.json`): if it is missing, ask the user which workers to list.
+3. **Read the one-line JSON report** (`status`, `failure_class`, `next`, `changed_files`, `check`). Follow `next`; a refusal is a limit, not something to route around. Open `references/routing.md` only when `next` is not `verify`.
+4. **Verify by risk** (below), then finish. One-off helper calls (`opencode models`, `--help`, re-reading files the runner already summarised) are wasted turns.
 
-## Rules
+## 3. Verify: a worker report is a claim, not a result
 
-### 1. Context first
-Read the core yourself before handing anything out: data model, the path data takes
-end to end, who can touch what. Workers widen coverage; they do not replace your understanding.
-Include in every ticket the context a cold-start worker needs. Never assume it shares your memory.
+The runner already compares the claim with the working tree and ran your `--check`. You still own the decision:
 
-### 2. Save tokens hard
-- Reply in `caveman` style and build with `ponytail` (shortest working diff). Tell workers to do the same.
-- Worker order, cheapest first: free/low-cost CLIs (see `references/workers.md`), then a mid-tier model,
-  then the strongest model only for design and hard root-cause bugs.
-- Long prompts go through a file, never inline in a shell string.
-- Do not re-read what a worker already summarised; read the diff instead.
+- **Low** (docs, config, isolated function with tests): `status: success` and `check.exit: 0` is enough.
+- **Medium**: also read `git diff` once; run tests for neighbours the check did not cover. A green `--check` proves only what the visible tests cover: before accepting, list the spec's error cases and edge cases (bad input, empty, limits, error messages) and confirm each is tested. If one is not, run one more ticket (or a one-line script) that tests it. Do not read the whole implementation for this.
+- **High** (auth, security, money, data writes, migrations, concurrency): the above, integration tests, an adversarial test, review by a different model than the author (`--mode read` on another worker). Confirm each finding in code before fixing.
 
-### 3. Understand, then split
-- Unclear task: run `grill-with-docs` first (interview, sharpen terms, update the glossary).
-- Then `to-spec`, then `to-tickets`.
-- Tickets are small: one purpose, named files, its own test, declared blocking edges.
-  Independent tickets run in parallel; dependent ones wait.
-- Give each worker its own isolated resources (separate test database, own git worktree or
-  file set). Two workers editing the same file is a bug in your split.
+Empty or cut-off output = not done. Name the suites you skipped. Record only if you did more than the runner: `dispatch.mjs verify --task <id> --ticket T-001 --result pass|fail`.
 
-### 4. Verify yourself
-A worker's report is a claim, not a result. For every ticket:
-1. Confirm files actually changed (`git status`, `git diff --stat`), not just that the report says so.
-2. Rerun build and tests yourself. Green can mean nobody wrote a test: check the test exists and fails when the code is broken.
-3. Run only the tests that cover changed code and its neighbours. Tell the user which suites you skipped.
-4. Empty or cut-off worker output (exit 0 with nothing, or a quota error) means the ticket is not done.
-5. You own git: stage files by name, read `git diff --cached`, commit per ticket. Never `git commit -a`.
+## 4. Close
 
-### 5. Independent final review
-Last step: a different model than the one that wrote the code reviews the diff against
-the spec (use `code-review`, or a second worker CLI). Fix findings, rerun the affected tests.
+- Commit only if the user wants it: by name (`git add <files>`, read `git diff --cached`, never `-a`).
+- **Never push, deploy or do anything irreversible unless the user said so for this change.** Give the exact one-line commands and wait.
+- `handoff` when work continues elsewhere. Report workers and models used and `dispatch.mjs summary --task <id>` (unmeasured = "unavailable").
 
-### 6. Close out
-Run `handoff` so the next session starts with state, open questions and next ticket.
-Do not push or deploy unless the user said so for this change.
+## Stop and ask
 
-## Stop and ask the user when
-- A step is irreversible or outward-facing (push, deploy, delete, message sent to others).
-- Workers disagree on a design decision that is the user's to make.
-- Every cheap worker is out of quota and the remaining work is large.
+Irreversible or outward-facing step; an edit needs `--allow-unattended` or a classifier blocks a flag; sending private code to a free or data-collecting model; paid API spend; workers disagree on a decision that is the user's; retry or budget limit hit; cheap workers exhausted and much work left.
+
+## Skills
+
+`grill-with-docs`, `to-spec`, `to-tickets` for unclear or Tier 3 work; `code-review` for review; `handoff` to close. If a skill is user-invoked only (preflight lists them), read its `SKILL.md` or ask the user to run it.
+
+## References
+
+- `references/routing.md`: worker choice, limits, retry and escalation, shared state.
+- `references/workers.md`: CLI facts per worker, permission flags, caveats. `references/free-models.md`: free model lists.
+- `references/contract.md`: report format, status rules, usage log.
+- `references/tools.md`: optional RTK, Serena, ccusage, context-mode.
+- `references/lessons.md`: tests and DB, partial work, reviews, deploy.
+- `references/benchmark.md`: comparing versions of this skill.

@@ -1,80 +1,61 @@
 # Worker CLIs
 
-Flags change between versions. Run `<cli> --help` once before the first dispatch and
-adjust. Every worker is optional; `scripts/preflight.mjs` tells you which ones exist.
+Prefer `scripts/dispatch.mjs` (adapters in `scripts/adapters.mjs`): it sends the prompt safely, closes stdin, applies the timeout and reads usage. Use the raw commands only for something the runner does not cover. Flags change between versions: preflight checks the ones the adapters need.
 
-## Rules that apply to all of them
+## Verified on 2026-12-01 (macOS, one machine)
 
-- Write the prompt to a file (heredoc with a quoted delimiter, `<<'EOF'`), then pass it as
-  `"$(cat prompt.md)"` or `--prompt-file`. A prompt inside double quotes gets mangled by the shell
-  (backticks and `$(...)` are expanded).
-- Redirect stdin from `/dev/null`, otherwise some CLIs hang waiting for input.
-- Redirect output to a file (`> out.txt 2>&1`) and read the file. Check it is not empty.
-- Run from the repository root of the project being changed. A wrong working directory can
-  produce "+0 -0" results with no error.
-- Workers usually cannot or should not commit. The orchestrator commits.
-- Quota can run out mid-task and leave only the echoed prompt behind. Treat a truncated report as failed.
+| Worker | Version | read | edit | Usage reported | Dollar cost |
+|---|---|---|---|---|---|
+| codex | 0.144.6 | ok | ok | tokens, cached | no |
+| opencode | 1.18.25 | ok | ok | tokens, cache | CLI estimate |
+| claude | 2.1.220 | ok | ok | tokens, cache | CLI estimate |
+| muse | 1.4.25 | ok | **not run** | tokens, cached, quota % | no |
+| copilot | 1.0.117 | ok | **not run** | tokens, cache, premium requests | no |
+| agy (Antigravity CLI) | 1.5.18 to 1.5.21 | ok | ok, file edits only; shell commands need `--allow 'command(<target>)'` | tokens, cache | no |
+| gemini | 0.50.0 | **failed**: `IneligibleTierError`, Google moved individual accounts to Antigravity (`agy`); no adapter | | | |
 
-## Typical invocations
+## What the adapters send
 
-| CLI | Typical form |
-|---|---|
-| muse | `muse exec --workspace "$PWD" --prompt-file prompt.md < /dev/null > out.txt 2>&1` |
-| codex | `codex exec "$(cat prompt.md)" < /dev/null > out.txt 2>&1` |
-| copilot | `copilot -p "$(cat prompt.md)" < /dev/null > out.txt 2>&1` |
-| opencode | `opencode run "$(cat prompt.md)" < /dev/null > out.txt 2>&1` |
+| Worker | read | edit |
+|---|---|---|
+| codex | `--sandbox read-only` | `--sandbox workspace-write`; `--network` adds sandbox network (needed for a local DB) |
+| opencode | `--agent plan` | default agent permissions, never `--auto` |
+| claude | `--tools Read,Grep,Glob` | `--permission-mode acceptEdits`, push/commit/ssh denied; other shell commands are not approved headless |
+| muse | `--disable-write --disable-shell` | `--disable-approval` (sandbox stays on) |
+| copilot | write and shell denied | `--allow-tool=write` plus your `--allow 'shell(npm)'`; push, commit, ssh, rm denied |
+| agy | `--mode plan` | `--mode accept-edits`; shell commands denied unless `--allow 'command(node)'` (written into session-only `--settings`). Never `--dangerously-skip-permissions` |
 
-## Sanity check before blaming a worker
+muse and copilot edits need `--allow-unattended`: **get the user's OK first**. Never use a flag that drops a sandbox (`--yolo`, `--dangerously-*`, `--disable-sandbox`, `--allow-all`) without the user saying yes in chat; if a safety classifier blocks a flag, stop and ask (`lessons.md`). Read-only is enforced by each CLI to a different degree; the runner flags any file change in a read ticket.
 
-Send `Reply with exactly: PONG`. Some CLIs fail silently (empty answer, exit 0). A PONG
-proves the CLI works before you conclude it does not.
+## Models
 
-## Free models
+- codex on a ChatGPT login: `gpt-5.6-sol` (hard), `gpt-5.6-terra` (normal), `gpt-5.6-luna` (small); other slugs returned HTTP 400.
+- opencode: `-m provider/model`, list with `opencode models`. Prefixes seen: `opencode/`, `opencode-go/`, `openrouter/`, `openai/`, `deepseek/`, `zai/`, `byteplus/`, `meta/`. Free list: `free-models.md`.
+- Paid OpenRouter ids (kimi, qwen3-coder, deepseek-v4-pro, minimax, glm) spend the user's credit and can return `Key limit exceeded` or `API key has expired`; `opencode-go/*` needs a purchase.
+- muse: `muse exec --list-models`. The default seen was `muse-spark-1.3-contributor`. Check what "contributor" means for your data before sending private code, or pass `--model muse-spark-1.3`.
+- claude: aliases such as `haiku`, `sonnet`, `opus`.
+- agy: `agy models` (seen: `gemini-4-hydrogen-low|medium|high|xhigh`). Plan mode may write a plan file under `~/.gemini/antigravity-cli/`, outside the repository. The CLI updated itself between runs.
 
-Free lists change often and are usually time-limited. Treat the names below as a snapshot
-(2026-11-23), and check the source pages before relying on one.
+## Resume instead of starting over
 
-### OpenCode (opencode.ai/docs/console/models/#free-models)
+From `--help`, not exercised by the runner: `codex exec resume <id>`, `opencode run -s <id>`, `claude -p -r <id>`, `muse resume <ref>`, `copilot --resume=<id>`, `agy --conversation <id>`. The session id is in `raw.txt`. Record usage of such a run with `dispatch.mjs record`.
 
-Select with `opencode/<model-id>`, for example `"model": "opencode/big-pickle"` in
-`opencode.jsonc`, or pick one with `/models` after `/connect`. Free-tier chat models work
-through OpenCode itself, not from other clients. Set `OPENCODE_DISABLE_FREE_MODELS=1` to hide them.
+## Other workers
 
-| Model | ID |
-|---|---|
-| Big Pickle | `big-pickle` |
-| Tidepool Alpha Free | `tidepool-alpha-free` |
-| Iceman Free | `iceman-free` |
-| DeepSeek V4.1 Flash Free | `deepseek-v4.1-flash-free` |
-| Beam Free | `beam-free` |
-| Flint 40B Free | `flint-40b-free` |
-| Hy4 flash Free | `hy4-flash-free` |
-| MiMo-V2.6-Flash Free | `mimo-v2.6-flash-free` |
-| Nemotron 3.5 Lightning Free | `nemotron-3.5-lightning-free` |
-| Nemotron 3.5 Super VL Free | `nemotron-3.5-super-vl-free` |
-| Jev 1.13 Free | `jev-1.13-free` (structured-decision model, not a chat model) |
+- **Subagents of your own harness**: use the harness tool, give the same ticket file and report format (`contract.md`), then `dispatch.mjs record` their usage.
+- **Open Design** (desktop app 0.27.2 found here): no CLI invocation verified. Write the UI ticket, ask the user to run it in the app, verify the exported files.
+- **Local models**: `ollama` installed here with no model pulled. codex lists `--oss --local-provider ollama`; untested.
+- **OpenRouter / OpenCode Go**: through `opencode -m`.
 
-### OpenRouter (openrouter.ai/collections/free-models)
+## Traps (raw commands)
 
-Free model IDs end in `:free`, for example `nvidia/nemotron-3-ultra-550b-a55b:free`. The
-collection page lists 16 models, some of them embedding, rerank or image models that are no
-use as coding workers. `openrouter/free` routes each request to a free model that fits it. The
-collection page states $0 prompt pricing but no rate limits or credit requirements; read the
-model page and OpenRouter docs for those.
-
-### Cautions
-
-- Free tiers can be rate limited, change, or disappear without notice. A worker that fails
-  or truncates mid-task is the usual symptom (see the rules above).
-- Free and stealth models may log prompts or use them to improve the model, and some are
-  trial-only. Never send secrets, credentials, customer data or private code to a free model
-  unless its data policy says it is safe. Read the policy on the model's page first.
-- Free models are weaker on average. Give them small, well-specified tickets, and verify
-  the output yourself.
-
-## Picking a worker
-
-- Simple, well-specified edits and tests: free or cheap CLIs first.
-- Anything touching a database in tests: give each worker its own database name.
-- Hard design or root-cause work: strongest model, in your own session, not a worker.
-- Final review: a different vendor or model than the author.
+- Prompt from a file (heredoc `<<'EOF'`), never inside double quotes: the shell expands backticks and `$(...)`.
+- Redirect stdin from `/dev/null` (codex waits forever otherwise) and output to a file.
+- Run from the project root; a wrong directory gives "+0 -0" with no error.
+- Some CLIs exit 0 with an empty answer. Probe with `Reply with exactly: PONG` before blaming a worker.
+- Quota can run out mid-task and leave only the echoed prompt. Truncated = failed.
+- muse and codex sandboxes cannot reach a local database without network: run DB tests yourself or use codex `--network`.
+- copilot quota is small: small jobs only. The CLI may update itself between runs.
+- Workers do not commit. You do.
+- `opencode` and `copilot` take the prompt as a process argument, visible to other local processes.
+- Windows: the runner starts CLIs without a shell, so npm `.cmd` shims may not start. Untested.
