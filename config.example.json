@@ -1,0 +1,12 @@
+{
+  "maxWorkersPerTask": 6,
+  "maxParallel": 3,
+  "maxRetries": 1,
+  "maxFallbacks": 2,
+  "timeoutSec": 900,
+  "reportMaxChars": 3000,
+  "escalateAfterFailures": 2,
+  "tokenBudget": null,
+  "costBudgetUsd": null,
+  "roster": ["opencode:opencode/big-pickle", "codex:gpt-5.6-luna", "muse", "agy:gemini-4-hydrogen-low"]
+}
